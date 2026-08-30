@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progress</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EEF1EE;
+    --paper-2:#E7EBE6;
+    --grid:#D3D9D2;
+    --ink:#1C2420;
+    --ink-soft:#5A655D;
+    --ink-faint:#8B958E;
+    --accent:#3C5A6E;
+    --accent-soft:#7C97A6;
+    --gold:#95763B;
+    --brick:#8B4C42;
+    --line:#C6CDC5;
+    --up:#3C5A6E;
+    --down:#8B4C42;
+    --radius:2px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      linear-gradient(var(--paper-2) 1px, transparent 1px) 0 0/100% 28px,
+      var(--paper);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .wrap{max-width:920px;margin:0 auto;padding:36px 22px 90px;}
+  header.top{
+    display:flex;justify-content:space-between;align-items:baseline;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:14px;margin-bottom:22px;
+  }
+  header.top h1{
+    font-family:'Spectral',serif;font-weight:600;font-size:26px;
+    letter-spacing:0.12em;margin:0;
+  }
+  header.top .date{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);
+  }
+  nav.tabs{display:flex;gap:2px;margin-bottom:28px;border:1px solid var(--line);width:fit-content;}
+  nav.tabs button{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.06em;
+    background:transparent;border:none;padding:9px 18px;cursor:pointer;
+    color:var(--ink-soft);border-right:1px solid var(--line);
+  }
+  nav.tabs button:last-child{border-right:none;}
+  nav.tabs button.active{background:var(--ink);color:var(--paper);}
+  section.view{display:none;}
+  section.view.active{display:block;}
+
+  .card{border:1px solid var(--line);background:rgba(255,255,255,0.35);padding:20px;margin-bottom:22px;}
+  .card h2{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-soft);margin:0 0 16px;
+    display:flex;align-items:center;gap:10px;
+  }
+  .card h2::after{content:'';flex:1;height:1px;background:var(--line);}
+
+  /* Baseline / current */
+  .bc-row{display:flex;align-items:center;justify-content:center;gap:36px;padding:6px 0 18px;flex-wrap:wrap;}
+  .bc-block{text-align:center;}
+  .bc-label{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;color:var(--ink-faint);text-transform:uppercase;}
+  .bc-value{font-family:'Spectral',serif;font-size:40px;font-weight:600;line-height:1.1;}
+  .bc-arrow{font-size:22px;color:var(--ink-faint);}
+  .bc-change{
+    font-family:'IBM Plex Mono',monospace;font-size:14px;padding:6px 14px;border:1px solid var(--line);
+  }
+  .bc-note{font-size:11px;color:var(--ink-faint);text-align:center;margin-top:-6px;}
+
+  /* trajectory graph */
+  svg{display:block;}
+  .axis-label{font-family:'IBM Plex Mono',monospace;font-size:9px;fill:var(--ink-faint);}
+  .range-btns{display:flex;gap:6px;margin-bottom:10px;}
+  .range-btns button{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;padding:4px 10px;
+    background:transparent;border:1px solid var(--line);color:var(--ink-soft);cursor:pointer;
+  }
+  .range-btns button.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  .shape-tag{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);
+    border:1px solid var(--accent-soft);padding:3px 9px;display:inline-block;margin-top:8px;
+  }
+
+  /* heatmap */
+  .heatmap-scale{display:flex;align-items:center;gap:6px;margin-bottom:10px;font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--ink-faint);}
+  .heatmap-scale .sq{width:10px;height:10px;}
+  #heatmap{overflow-x:auto;}
+
+  /* goal trajectories */
+  .goal-row{display:grid;grid-template-columns:120px 1fr 90px;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line);}
+  .goal-row:first-of-type{border-top:none;}
+  .goal-name{font-family:'Spectral',serif;font-size:14px;}
+  .goal-trend-txt{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-soft);text-align:right;}
+  .goal-arrow{font-size:16px;}
+
+  /* patterns */
+  .pattern-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .pattern-item{border:1px solid var(--line);padding:12px 14px;}
+  .pattern-item .k{font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:.08em;color:var(--ink-faint);text-transform:uppercase;}
+  .pattern-item .v{font-family:'Spectral',serif;font-size:16px;margin-top:4px;}
+
+  /* milestones */
+  .milestone{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:13px;}
+  .milestone:first-child{border-top:none;}
+  .milestone .m-label{color:var(--ink-soft);}
+  .milestone .m-date{font-family:'IBM Plex Mono',monospace;color:var(--ink);}
+
+  /* log view */
+  .log-datepick{display:flex;align-items:center;gap:10px;margin-bottom:18px;}
+  .log-datepick input[type=date]{
+    font-family:'IBM Plex Mono',monospace;border:1px solid var(--line);background:transparent;padding:6px 8px;color:var(--ink);
+  }
+  .goal-input-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--line);}
+  .goal-input-row:first-of-type{border-top:none;}
+  .goal-input-row .gname{flex:0 0 140px;font-family:'Spectral',serif;font-size:14px;}
+  .goal-input-row input[type=range]{flex:1;accent-color:var(--accent);}
+  .goal-input-row .gval{width:46px;text-align:right;font-family:'IBM Plex Mono',monospace;font-size:13px;}
+  .overall-preview{text-align:right;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);margin-top:14px;}
+  .btn{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.05em;
+    background:var(--ink);color:var(--paper);border:none;padding:9px 18px;cursor:pointer;
+  }
+  .btn.secondary{background:transparent;color:var(--brick);border:1px solid var(--brick);}
+  .empty{color:var(--ink-faint);font-size:13px;text-align:center;padding:20px 0;}
+
+  /* goals mgmt */
+  .goal-list-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-top:1px solid var(--line);}
+  .goal-list-row:first-of-type{border-top:none;}
+  .add-goal{display:flex;gap:8px;margin-top:16px;}
+  .add-goal input[type=text]{flex:1;font-family:'Inter';border:1px solid var(--line);background:transparent;padding:8px 10px;color:var(--ink);}
+  .del-btn{background:none;border:none;color:var(--brick);cursor:pointer;font-family:'IBM Plex Mono',monospace;font-size:11px;}
+  .loading{color:var(--ink-faint);font-family:'IBM Plex Mono',monospace;font-size:12px;padding:20px;text-align:center;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>PROGRESS</h1>
+    <div class="date" id="todayDate"></div>
+  </header>
+
+  <nav class="tabs">
+    <button data-view="progress" class="active">PROGRESS</button>
+    <button data-view="log">LOG</button>
+    <button data-view="goals">GOALS</button>
+  </nav>
+
+  <section class="view active" id="view-progress">
+    <div id="progressContent"><div class="loading">Loading data…</div></div>
+  </section>
+
+  <section class="view" id="view-log">
+    <div class="card">
+      <h2>Daily Entry</h2>
+      <div class="log-datepick">
+        <span style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);">DATE</span>
+        <input type="date" id="logDate">
+      </div>
+      <div id="logInputs"><div class="loading">Loading…</div></div>
+      <div class="overall-preview" id="overallPreview"></div>
+      <div style="margin-top:16px;"><button class="btn" id="saveEntryBtn">Save entry</button></div>
+    </div>
+  </section>
+
+  <section class="view" id="view-goals">
+    <div class="card">
+      <h2>Tracked Goals</h2>
+      <div id="goalsList"><div class="loading">Loading…</div></div>
+      <div class="add-goal">
+        <input type="text" id="newGoalName" placeholder="New goal name">
+        <button class="btn" id="addGoalBtn">Add</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+let GOALS = [];        // [{id,name}]
+let ENTRIES = {};      // date -> {values:{goalId:percent}}
+let currentRange = 'all';
+
+function todayStr(d=new Date()){ return d.toISOString().slice(0,10); }
+document.getElementById('todayDate').textContent = todayStr().replace(/-/g,'.');
+
+function uid(){ return 'g' + Math.random().toString(36).slice(2,9); }
+
+const STORAGE_PREFIX = 'progress-app:';
+async function safeGet(key){
+  try{ return localStorage.getItem(STORAGE_PREFIX+key); }catch(e){ console.error('storage get failed',e); return null; }
+}
+async function safeSet(key,val){
+  try{ localStorage.setItem(STORAGE_PREFIX+key, val); return true; }catch(e){ console.error('storage set failed',e); return null; }
+}
+
+async function loadGoals(){
+  const raw = await safeGet('goals');
+  GOALS = raw ? JSON.parse(raw) : [];
+}
+async function saveGoals(){
+  await safeSet('goals', JSON.stringify(GOALS));
+}
+async function loadEntries(){
+  ENTRIES = {};
+  let idx = await safeGet('entry-index');
+  idx = idx ? JSON.parse(idx) : [];
+  const results = await Promise.all(idx.map(d => safeGet('entry:'+d)));
+  idx.forEach((d,i)=>{ if(results[i]) ENTRIES[d] = JSON.parse(results[i]); });
+}
+async function saveEntry(date, values){
+  ENTRIES[date] = { values };
+  await safeSet('entry:'+date, JSON.stringify({values}));
+  let idx = await safeGet('entry-index');
+  idx = idx ? JSON.parse(idx) : [];
+  if(!idx.includes(date)){ idx.push(date); idx.sort(); await safeSet('entry-index', JSON.stringify(idx)); }
+}
+
+function overallForEntry(entry){
+  if(!entry || !entry.values) return null;
+  const vals = Object.values(entry.values).filter(v=>typeof v === 'number');
+  if(!vals.length) return null;
+  return vals.reduce((a,b)=>a+b,0)/vals.length;
+}
+
+function sortedDailySeries(){
+  return Object.keys(ENTRIES).sort().map(date=>({
+    date, overall: overallForEntry(ENTRIES[date]), values: ENTRIES[date].values
+  })).filter(d=>d.overall!==null);
+}
+
+// ---------- stats helpers ----------
+function mean(arr){ return arr.length ? arr.reduce((a,b)=>a+b,0)/arr.length : null; }
+function stdev(arr){
+  if(arr.length<2) return 0;
+  const m = mean(arr);
+  return Math.sqrt(mean(arr.map(v=>(v-m)*(v-m))));
+}
+function linreg(arr){ // arr of numbers, x = index
+  const n = arr.length;
+  if(n<2) return {slope:0, intercept: arr[0]||0, r2:0};
+  const xs = arr.map((_,i)=>i);
+  const mx = mean(xs), my = mean(arr);
+  let num=0, den=0;
+  for(let i=0;i<n;i++){ num += (xs[i]-mx)*(arr[i]-my); den += (xs[i]-mx)*(xs[i]-mx); }
+  const slope = den===0 ? 0 : num/den;
+  const intercept = my - slope*mx;
+  let ssTot=0, ssRes=0;
+  for(let i=0;i<n;i++){
+    const pred = intercept + slope*xs[i];
+    ssRes += (arr[i]-pred)*(arr[i]-pred);
+    ssTot += (arr[i]-my)*(arr[i]-my);
+  }
+  const r2 = ssTot===0 ? 1 : 1 - ssRes/ssTot;
+  return {slope, intercept, r2};
+}
+function movingAverage(arr, w){
+  return arr.map((_,i)=>{
+    const start = Math.max(0,i-w+1);
+    const slice = arr.slice(start,i+1);
+    return mean(slice);
+  });
+}
+function classifyShape(arr){
+  const n = arr.length;
+  if(n<7) return 'Insufficient data';
+  const {slope, r2} = linreg(arr);
+  const totalChange = slope*(n-1);
+  const sd = stdev(arr);
+  const range = Math.max(...arr)-Math.min(...arr);
+  const half = Math.floor(n/2);
+  const first = linreg(arr.slice(0,half)).slope;
+  const second = linreg(arr.slice(half)).slope;
+  if(r2 < 0.12 && sd > 12){
+    return 'Volatile';
+  }
+  if(first > 0.25 && Math.abs(second) < Math.abs(first)*0.35){
+    return 'Plateau (initial rise, since flattened)';
+  }
+  if(Math.abs(totalChange) >= 18 && n <= 60){
+    return totalChange > 0 ? 'Rapid improvement' : 'Rapid decline';
+  }
+  if(slope > 0.18) return 'Steady improvement';
+  if(slope > 0.04) return 'Slow improvement';
+  if(slope < -0.18) return 'Steady decline';
+  if(slope < -0.04) return 'Slow decline';
+  return 'Flat / stable';
+}
+
+// ---------- rendering ----------
+function fmtPct(v){ return v===null||v===undefined||isNaN(v) ? '—' : Math.round(v)+'%'; }
+
+function renderProgress(){
+  const el = document.getElementById('progressContent');
+  const series = sortedDailySeries();
+  if(series.length===0){
+    el.innerHTML = '<div class="card"><div class="empty">No tracked days yet. Add an entry in the Log tab to start building the record.</div></div>';
+    return;
+  }
+  const overallVals = series.map(s=>s.overall);
+  const n = overallVals.length;
+
+  // baseline / current
+  const baseN = Math.min(14,n);
+  const baseline = mean(overallVals.slice(0,baseN));
+  const currN = Math.min(14,n);
+  const current = mean(overallVals.slice(n-currN));
+  const change = current - baseline;
+  const provisional = n < 28;
+
+  let html = '';
+  html += `<div class="card"><h2>How much have I changed</h2>
+    <div class="bc-row">
+      <div class="bc-block"><div class="bc-label">Baseline (first ${baseN}d)</div><div class="bc-value">${fmtPct(baseline)}</div></div>
+      <div class="bc-arrow">→</div>
+      <div class="bc-block"><div class="bc-label">Current (last ${currN}d)</div><div class="bc-value">${fmtPct(current)}</div></div>
+      <div class="bc-change" style="color:${change>=0?'var(--up)':'var(--down)'}">${change>=0?'+':''}${Math.round(change)} pts</div>
+    </div>
+    ${provisional?'<div class="bc-note">Provisional — based on fewer than 28 tracked days.</div>':''}
+  </div>`;
+
+  // trajectory graph
+  html += `<div class="card"><h2>Long-term trajectory</h2>
+    <div class="range-btns" id="rangeBtns">
+      ${['30','90','180','365','all'].map(r=>`<button data-r="${r}" class="${currentRange===r?'active':''}">${r==='all'?'ALL':r+'D'}</button>`).join('')}
+    </div>
+    <div id="trajGraph"></div>
+    <div class="shape-tag" id="shapeTag"></div>
+  </div>`;
+
+  // heatmap
+  html += `<div class="card"><h2>Progress density — ${new Date().getFullYear()}</h2>
+    <div class="heatmap-scale">LOW ${[0.15,0.35,0.55,0.75,1].map(o=>`<span class="sq" style="background:rgba(60,90,110,${o})"></span>`).join('')} HIGH</div>
+    <div id="heatmap"></div>
+  </div>`;
+
+  // goal trajectories
+  html += `<div class="card"><h2>Goal trajectories</h2><div id="goalTraj"></div></div>`;
+
+  // patterns
+  html += `<div class="card"><h2>Behavior patterns</h2><div class="pattern-grid" id="patternGrid"></div></div>`;
+
+  // milestones
+  html += `<div class="card"><h2>Historical milestones</h2><div id="milestones"></div></div>`;
+
+  el.innerHTML = html;
+
+  renderTrajectory(series);
+  renderHeatmap(series);
+  renderGoalTrajectories(series);
+  renderPatterns(series);
+  renderMilestones(overallVals, series);
+
+  document.querySelectorAll('#rangeBtns button').forEach(b=>{
+    b.addEventListener('click', ()=>{ currentRange = b.dataset.r; renderProgress(); });
+  });
+}
+
+function filterByRange(series){
+  if(currentRange==='all') return series;
+  const days = parseInt(currentRange,10);
+  return series.slice(-days);
+}
+
+function renderTrajectory(series){
+  const data = filterByRange(series);
+  const w = 860, h = 220, pad = {l:34,r:12,t:14,b:22};
+  const vals = data.map(d=>d.overall);
+  const winSize = vals.length<14?1:vals.length<45?3:vals.length<120?7:14;
+  const trend = movingAverage(vals, winSize);
+  const min = 0, max = 100;
+  const x = i => pad.l + (i/(Math.max(1,vals.length-1)))*(w-pad.l-pad.r);
+  const y = v => h-pad.b - ((v-min)/(max-min))*(h-pad.t-pad.b);
+
+  let dots = vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="1.6" fill="var(--ink-faint)" opacity="0.55"/>`).join('');
+  let trendPath = trend.map((v,i)=>(i===0?'M':'L')+x(i)+','+y(v)).join(' ');
+  let gridLines = [0,25,50,75,100].map(v=>`<line x1="${pad.l}" x2="${w-pad.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)" stroke-width="1"/><text class="axis-label" x="4" y="${y(v)+3}">${v}</text>`).join('');
+
+  const first = data[0]?.date||'', last = data[data.length-1]?.date||'';
+  const svg = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}">
+    ${gridLines}
+    ${dots}
+    <path d="${trendPath}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    <text class="axis-label" x="${pad.l}" y="${h-4}">${first}</text>
+    <text class="axis-label" x="${w-pad.r-70}" y="${h-4}">${last}</text>
+  </svg>`;
+  document.getElementById('trajGraph').innerHTML = svg;
+  document.getElementById('shapeTag').textContent = classifyShape(vals);
+}
+
+function renderHeatmap(series){
+  const map = {};
+  series.forEach(s=>{ map[s.date]=s.overall; });
+  const year = new Date().getFullYear();
+  const start = new Date(year,0,1);
+  const end = new Date(year,11,31);
+  const startDow = start.getDay();
+  const cell = 11, gap = 2;
+  const weeks = Math.ceil((startDow + (end-start)/86400000 + 1)/7);
+  const w = weeks*(cell+gap)+20, h = 7*(cell+gap)+16;
+
+  let squares = '';
+  let months = [];
+  let lastMonth = -1;
+  for(let d=new Date(start); d<=end; d.setDate(d.getDate()+1)){
+    const idx = Math.floor((d-start)/86400000) + startDow;
+    const week = Math.floor(idx/7), dow = idx%7;
+    const ds = todayStr(d);
+    const val = map[ds];
+    let fill = 'var(--grid)';
+    if(val!==undefined){
+      const o = 0.15 + (val/100)*0.85;
+      fill = `rgba(60,90,110,${o.toFixed(2)})`;
+    }
+    squares += `<rect x="${20+week*(cell+gap)}" y="${16+dow*(cell+gap)}" width="${cell}" height="${cell}" fill="${fill}"/>`;
+    if(d.getMonth()!==lastMonth){
+      months.push(`<text class="axis-label" x="${20+week*(cell+gap)}" y="10">${d.toLocaleString('en',{month:'short'})}</text>`);
+      lastMonth = d.getMonth();
+    }
+  }
+  document.getElementById('heatmap').innerHTML = `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h+10}">${months.join('')}${squares}</svg>`;
+}
+
+function renderGoalTrajectories(series){
+  const el = document.getElementById('goalTraj');
+  if(GOALS.length===0){ el.innerHTML = '<div class="empty">No goals defined yet.</div>'; return; }
+  let html = '';
+  GOALS.forEach(g=>{
+    const vals = series.map(s=>s.values[g.id]).filter(v=>typeof v==='number');
+    const shape = vals.length<7 ? 'Insufficient data' : classifyShape(vals);
+    const {slope} = vals.length>=2 ? linreg(vals) : {slope:0};
+    const arrow = slope>0.1?'↗':slope<-0.1?'↘':'→';
+    const arrowColor = slope>0.1?'var(--up)':slope<-0.1?'var(--down)':'var(--ink-faint)';
+    // sparkline
+    const w=200,h=34,pad=3;
+    let spark='';
+    if(vals.length>1){
+      const min=Math.min(...vals), max=Math.max(...vals);
+      const range = max-min || 1;
+      const x=i=>pad+(i/(vals.length-1))*(w-2*pad);
+      const y=v=>h-pad-((v-min)/range)*(h-2*pad);
+      const path = vals.map((v,i)=>(i===0?'M':'L')+x(i)+','+y(v)).join(' ');
+      spark = `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="1.5"/></svg>`;
+    } else {
+      spark = `<div class="empty" style="padding:6px 0;text-align:left;">not enough data</div>`;
+    }
+    html += `<div class="goal-row">
+      <div class="goal-name">${g.name}</div>
+      <div>${spark}</div>
+      <div class="goal-trend-txt"><span class="goal-arrow" style="color:${arrowColor}">${arrow}</span> ${shape}</div>
+    </div>`;
+  });
+  el.innerHTML = html;
+}
+
+function renderPatterns(series){
+  const el = document.getElementById('patternGrid');
+  if(GOALS.length===0 || series.length<7){ el.innerHTML='<div class="empty">Not enough data yet.</div>'; return; }
+  let best=null, worst=null, stable=null, inconsistent=null;
+  GOALS.forEach(g=>{
+    const vals = series.map(s=>s.values[g.id]).filter(v=>typeof v==='number');
+    if(vals.length<7) return;
+    const {slope} = linreg(vals);
+    const sd = stdev(vals);
+    if(!best || slope>best.slope) best = {name:g.name, slope};
+    if(!worst || slope<worst.slope) worst = {name:g.name, slope};
+    if(!stable || sd<stable.sd) stable = {name:g.name, sd};
+    if(!inconsistent || sd>inconsistent.sd) inconsistent = {name:g.name, sd};
+  });
+  const items = [
+    ['Strongest improvement', best?best.name:'—'],
+    ['Largest persistent decline', worst?worst.name:'—'],
+    ['Most stable', stable?stable.name:'—'],
+    ['Most inconsistent', inconsistent?inconsistent.name:'—'],
+  ];
+  el.innerHTML = items.map(([k,v])=>`<div class="pattern-item"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+}
+
+function renderMilestones(overallVals, series){
+  const el = document.getElementById('milestones');
+  const thresholds = [60,70,80];
+  const K = 5;
+  let rows = [];
+  thresholds.forEach(t=>{
+    let found = null;
+    for(let i=0;i<=overallVals.length-Math.min(K,overallVals.length);i++){
+      const win = overallVals.slice(i, i+Math.min(K,overallVals.length));
+      if(mean(win) >= t){ found = series[i+Math.min(K,overallVals.length)-1].date; break; }
+    }
+    rows.push([`First sustained period ≥ ${t}%`, found]);
+  });
+  const has = rows.some(r=>r[1]);
+  el.innerHTML = has
+    ? rows.map(([label,date])=>`<div class="milestone"><span class="m-label">${label}</span><span class="m-date">${date?date:'not yet reached'}</span></div>`).join('')
+    : '<div class="empty">No thresholds reached yet.</div>';
+}
+
+// ---------- LOG view ----------
+function renderLogInputs(){
+  const el = document.getElementById('logInputs');
+  if(GOALS.length===0){ el.innerHTML='<div class="empty">Add goals in the Goals tab first.</div>'; document.getElementById('overallPreview').textContent=''; return; }
+  const date = document.getElementById('logDate').value;
+  const existing = ENTRIES[date]?.values || {};
+  el.innerHTML = GOALS.map(g=>{
+    const v = existing[g.id] ?? 0;
+    return `<div class="goal-input-row" data-gid="${g.id}">
+      <div class="gname">${g.name}</div>
+      <input type="range" min="0" max="100" step="5" value="${v}">
+      <div class="gval">${v}%</div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.goal-input-row').forEach(row=>{
+    const range = row.querySelector('input[type=range]');
+    const valEl = row.querySelector('.gval');
+    range.addEventListener('input', ()=>{ valEl.textContent = range.value+'%'; updateOverallPreview(); });
+  });
+  updateOverallPreview();
+}
+function updateOverallPreview(){
+  const rows = document.querySelectorAll('#logInputs .goal-input-row');
+  if(rows.length===0){ document.getElementById('overallPreview').textContent=''; return; }
+  let sum=0;
+  rows.forEach(r=> sum += parseInt(r.querySelector('input[type=range]').value,10));
+  const avg = Math.round(sum/rows.length);
+  document.getElementById('overallPreview').textContent = `Overall for this day: ${avg}%`;
+}
+async function handleSaveEntry(){
+  const date = document.getElementById('logDate').value;
+  if(!date) return;
+  const values = {};
+  document.querySelectorAll('#logInputs .goal-input-row').forEach(row=>{
+    values[row.dataset.gid] = parseInt(row.querySelector('input[type=range]').value,10);
+  });
+  await saveEntry(date, values);
+  const btn = document.getElementById('saveEntryBtn');
+  const old = btn.textContent; btn.textContent = 'Saved';
+  setTimeout(()=>btn.textContent=old, 1200);
+  renderProgress();
+}
+
+// ---------- GOALS view ----------
+function renderGoalsList(){
+  const el = document.getElementById('goalsList');
+  if(GOALS.length===0){ el.innerHTML='<div class="empty">No goals yet — add your first one below.</div>'; return; }
+  el.innerHTML = GOALS.map(g=>`<div class="goal-list-row" data-gid="${g.id}">
+    <span>${g.name}</span>
+    <button class="del-btn">Remove</button>
+  </div>`).join('');
+  el.querySelectorAll('.del-btn').forEach(btn=>{
+    btn.addEventListener('click', async (e)=>{
+      const gid = e.target.closest('.goal-list-row').dataset.gid;
+      GOALS = GOALS.filter(g=>g.id!==gid);
+      await saveGoals();
+      renderGoalsList();
+      renderLogInputs();
+    });
+  });
+}
+async function handleAddGoal(){
+  const input = document.getElementById('newGoalName');
+  const name = input.value.trim();
+  if(!name) return;
+  GOALS.push({id:uid(), name});
+  await saveGoals();
+  input.value='';
+  renderGoalsList();
+  renderLogInputs();
+}
+
+// ---------- nav ----------
+document.querySelectorAll('nav.tabs button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('section.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('view-'+btn.dataset.view).classList.add('active');
+  });
+});
+
+document.getElementById('logDate').value = todayStr();
+document.getElementById('logDate').addEventListener('change', renderLogInputs);
+document.getElementById('saveEntryBtn').addEventListener('click', handleSaveEntry);
+document.getElementById('addGoalBtn').addEventListener('click', handleAddGoal);
+document.getElementById('newGoalName').addEventListener('keydown', e=>{ if(e.key==='Enter') handleAddGoal(); });
+
+(async function init(){
+  await loadGoals();
+  await loadEntries();
+  renderProgress();
+  renderLogInputs();
+  renderGoalsList();
+})();
+</script>
+</body>
+</html>
